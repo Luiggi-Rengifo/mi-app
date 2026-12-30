@@ -1,122 +1,97 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react'
 
-function App() {
-  const [count, setCount] = useState(0)
+const API = `http://${window.location.hostname}:8081/usuarios.php`
+const vacio = { nombre: '', correo: '' }
+
+export default function App() {
+  const [usuarios, setUsuarios] = useState([])
+  const [form, setForm] = useState(vacio)
+  const [id, setId] = useState(null)
+  const [error, setError] = useState('')
+
+  async function pedir(url, opciones) {
+    const res = await fetch(url, opciones)
+    const datos = await res.json()
+    if (!res.ok) throw new Error(datos.error)
+    return datos
+  }
+
+  const listar = () =>
+    pedir(API).then(setUsuarios).catch(e => setError(e.message))
+
+  useEffect(() => { listar() }, [])
+
+  function cancelar() {
+    setForm(vacio)
+    setId(null)
+    setError('')
+  }
+
+  async function guardar(e) {
+    e.preventDefault()
+    try {
+      await pedir(id ? `${API}?id=${id}` : API, {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      cancelar()
+      listar()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  function editar(u) {
+    setId(u.id)
+    setForm({ nombre: u.nombre, correo: u.correo })
+    setError('')
+  }
+
+  async function eliminar(u) {
+    if (!window.confirm(`¿Eliminar a ${u.nombre}?`)) return
+    try {
+      await pedir(`${API}?id=${u.id}`, { method: 'DELETE' })
+      cancelar()
+      listar()
+    } catch (e) {
+      setError(e.message)
+    }
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <main>
+      <h1>Usuarios</h1>
 
-      <div className="ticks"></div>
+      <form onSubmit={guardar}>
+        <input placeholder="Nombre" required value={form.nombre}
+          onChange={e => setForm({ ...form, nombre: e.target.value })} />
+        <input type="email" placeholder="Correo" required value={form.correo}
+          onChange={e => setForm({ ...form, correo: e.target.value })} />
+        <button>{id ? 'Actualizar' : 'Registrar'}</button>
+        {id && <button type="button" onClick={cancelar}>Cancelar</button>}
+      </form>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {error && <p className="error">{error}</p>}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Nombre</th><th>Correo</th><th>Acciones</th></tr>
+        </thead>
+        <tbody>
+          {usuarios.map(u => (
+            <tr key={u.id}>
+              <td>{u.id}</td>
+              <td>{u.nombre}</td>
+              <td>{u.correo}</td>
+              <td>
+                <button onClick={() => editar(u)}>Editar</button>
+                <button onClick={() => eliminar(u)}>Eliminar</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </main>
   )
 }
-
-export default App
